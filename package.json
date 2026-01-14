@@ -47,11 +47,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thomas/sls-ts.git"
+    "url": "git+https://github.com/tj-nixon/sls-ts.git"
   },
-  "homepage": "https://github.com/thomas/sls-ts#readme",
+  "homepage": "https://github.com/tj-nixon/sls-ts#readme",
   "bugs": {
-    "url": "https://github.com/thomas/sls-ts/issues"
+    "url": "https://github.com/tj-nixon/sls-ts/issues"
   },
   "engines": {
     "node": ">=18"
