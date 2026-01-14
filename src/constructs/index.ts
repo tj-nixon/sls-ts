@@ -1,0 +1,11 @@
+export { staticSite } from './staticSite.js';
+export { api } from './api.js';
+export { dynamoTable } from './dynamoTable.js';
+export { cognitoAuth } from './cognitoAuth.js';
+export { sqs } from './sqs.js';
+export { sns } from './sns.js';
+export { schedule } from './schedule.js';
+export { s3Bucket } from './s3Bucket.js';
+export { ses } from './ses.js';
+export { websocket } from './websocket.js';
+export { eventBridge } from './eventBridge.js';

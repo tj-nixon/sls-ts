@@ -1,0 +1,824 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshot tests > generates expected output for API-only config 1`] = `
+"service: api-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+  httpApi:
+    cors: true
+functions:
+  get_users:
+    handler: src/handlers/getUsers.handler
+    events:
+      - httpApi:
+          path: /users
+          method: get
+  post_users:
+    handler: src/handlers/createUser.handler
+    events:
+      - httpApi:
+          path: /users
+          method: post
+  get_users_id:
+    handler: src/handlers/getUser.handler
+    events:
+      - httpApi:
+          path: /users/{id}
+          method: get
+plugins:
+  - serverless-esbuild
+  - serverless-offline
+custom:
+  serverless-offline:
+    httpPort: 3001
+    lambdaPort: 3002
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    concurrency: 10
+"
+`;
+
+exports[`snapshot tests > generates expected output for DynamoDB config 1`] = `
+"service: dynamo-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:BatchGetItem
+            - dynamodb:BatchWriteItem
+          Resource:
+            - Fn::GetAtt:
+                - UsersTable
+                - Arn
+            - Fn::Sub: \${UsersTable.Arn}/index/*
+  environment:
+    USERS_TABLE:
+      Ref: UsersTable
+plugins:
+  - serverless-dynamodb
+custom:
+  dynamodb:
+    stages:
+      - local
+      - dev
+    start:
+      port: 8000
+      inMemory: true
+      migrate: true
+resources:
+  Resources:
+    UsersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName:
+          Fn::Sub: \${AWS::StackName}-users
+        BillingMode: PAY_PER_REQUEST
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: createdAt
+            KeyType: RANGE
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
+          - AttributeName: email
+            AttributeType: S
+        GlobalSecondaryIndexes:
+          - IndexName: EmailIndex
+            KeySchema:
+              - AttributeName: email
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+"
+`;
+
+exports[`snapshot tests > generates expected output for auth config 1`] = `
+"service: auth-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+  environment:
+    USER_POOL_ID:
+      Ref: UserPool
+    USER_POOL_CLIENT_ID:
+      Ref: UserPoolClient
+resources:
+  Resources:
+    UserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName:
+          Fn::Sub: \${AWS::StackName}-users
+        AutoVerifiedAttributes:
+          - email
+        UsernameAttributes:
+          - email
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 12
+            RequireNumbers: true
+            RequireSymbols: true
+            RequireUppercase: true
+            RequireLowercase: true
+        Schema:
+          - Name: email
+            Required: true
+            Mutable: true
+            AttributeDataType: String
+    UserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        ClientName:
+          Fn::Sub: \${AWS::StackName}-client
+        UserPoolId:
+          Ref: UserPool
+        GenerateSecret: false
+        ExplicitAuthFlows:
+          - ALLOW_USER_PASSWORD_AUTH
+          - ALLOW_USER_SRP_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+  Outputs:
+    UserPoolId:
+      Value:
+        Ref: UserPool
+    UserPoolClientId:
+      Value:
+        Ref: UserPoolClient
+"
+`;
+
+exports[`snapshot tests > generates expected output for full-featured config 1`] = `
+"service: full-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+  httpApi:
+    cors: true
+    authorizers:
+      cognito:
+        type: jwt
+        identitySource: $request.header.Authorization
+        issuerUrl:
+          Fn::Sub: https://cognito-idp.\${AWS::Region}.amazonaws.com/\${UserPool}
+        audience:
+          - Ref: UserPoolClient
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:BatchGetItem
+            - dynamodb:BatchWriteItem
+          Resource:
+            - Fn::GetAtt:
+                - UsersTable
+                - Arn
+            - Fn::Sub: \${UsersTable.Arn}/index/*
+            - Fn::GetAtt:
+                - PostsTable
+                - Arn
+            - Fn::Sub: \${PostsTable.Arn}/index/*
+  environment:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    API_KEY: \${ssm:/full-app/prod/api-key~true}
+    USER_POOL_ID:
+      Ref: UserPool
+    USER_POOL_CLIENT_ID:
+      Ref: UserPoolClient
+    USERS_TABLE:
+      Ref: UsersTable
+    POSTS_TABLE:
+      Ref: PostsTable
+functions:
+  get_users:
+    handler: src/handlers/getUsers.handler
+    events:
+      - httpApi:
+          path: /users
+          method: get
+          authorizer:
+            name: cognito
+  post_users:
+    handler: src/handlers/createUser.handler
+    events:
+      - httpApi:
+          path: /users
+          method: post
+          authorizer:
+            name: cognito
+  get_posts:
+    handler: src/handlers/getPosts.handler
+    events:
+      - httpApi:
+          path: /posts
+          method: get
+          authorizer:
+            name: cognito
+plugins:
+  - serverless-esbuild
+  - serverless-dynamodb
+  - serverless-offline
+  - serverless-s3-sync
+  - serverless-cloudfront-invalidate
+custom:
+  dynamodb:
+    stages:
+      - local
+      - dev
+    start:
+      port: 8000
+      inMemory: true
+      migrate: true
+      seed: true
+    seed:
+      local:
+        sources:
+          - table: full-app-local-users
+            sources:
+              - ./seed/users.json
+  serverless-offline:
+    httpPort: 3001
+    lambdaPort: 3002
+  s3Sync:
+    - bucketNameKey: WebBucketName
+      localDir: apps/web/.dist
+    - bucketNameKey: AdminBucketName
+      localDir: apps/admin/.dist
+  cloudfrontInvalidate:
+    - distributionIdKey: WebDistributionId
+      items:
+        - /*
+    - distributionIdKey: AdminDistributionId
+      items:
+        - /*
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    concurrency: 10
+resources:
+  Resources:
+    UserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName:
+          Fn::Sub: \${AWS::StackName}-users
+        AutoVerifiedAttributes:
+          - email
+        UsernameAttributes:
+          - email
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 8
+            RequireNumbers: true
+            RequireSymbols: false
+            RequireUppercase: true
+            RequireLowercase: true
+        Schema:
+          - Name: email
+            Required: true
+            Mutable: true
+            AttributeDataType: String
+    UserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        ClientName:
+          Fn::Sub: \${AWS::StackName}-client
+        UserPoolId:
+          Ref: UserPool
+        GenerateSecret: false
+        ExplicitAuthFlows:
+          - ALLOW_USER_PASSWORD_AUTH
+          - ALLOW_USER_SRP_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+    UsersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName:
+          Fn::Sub: \${AWS::StackName}-users
+        BillingMode: PAY_PER_REQUEST
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: createdAt
+            KeyType: RANGE
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
+          - AttributeName: email
+            AttributeType: S
+        GlobalSecondaryIndexes:
+          - IndexName: EmailIndex
+            KeySchema:
+              - AttributeName: email
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+    PostsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName:
+          Fn::Sub: \${AWS::StackName}-posts
+        BillingMode: PAY_PER_REQUEST
+        KeySchema:
+          - AttributeName: postId
+            KeyType: HASH
+        AttributeDefinitions:
+          - AttributeName: postId
+            AttributeType: S
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName:
+          Fn::Sub: \${AWS::StackName}-web-\${AWS::AccountId}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+    WebOAC:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name:
+            Fn::Sub: \${AWS::StackName}-web-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: WebBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource:
+                Fn::Sub: \${WebBucket.Arn}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Sub: arn:aws:cloudfront::\${AWS::AccountId}:distribution/\${WebDistribution}
+      DependsOn:
+        - WebDistribution
+    WebDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          DefaultRootObject: index.html
+          Origins:
+            - Id: s3Origin
+              DomainName:
+                Fn::GetAtt:
+                  - WebBucket
+                  - RegionalDomainName
+              S3OriginConfig:
+                OriginAccessIdentity: ""
+              OriginAccessControlId:
+                Ref: WebOAC
+          DefaultCacheBehavior:
+            TargetOriginId: s3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            Compress: true
+          CustomErrorResponses:
+            - ErrorCode: 403
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+            - ErrorCode: 404
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+          ViewerCertificate:
+            CloudFrontDefaultCertificate: true
+    AdminBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName:
+          Fn::Sub: \${AWS::StackName}-admin-\${AWS::AccountId}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+    AdminOAC:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name:
+            Fn::Sub: \${AWS::StackName}-admin-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    AdminBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: AdminBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource:
+                Fn::Sub: \${AdminBucket.Arn}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Sub: arn:aws:cloudfront::\${AWS::AccountId}:distribution/\${AdminDistribution}
+      DependsOn:
+        - AdminDistribution
+    AdminDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          DefaultRootObject: index.html
+          Origins:
+            - Id: s3Origin
+              DomainName:
+                Fn::GetAtt:
+                  - AdminBucket
+                  - RegionalDomainName
+              S3OriginConfig:
+                OriginAccessIdentity: ""
+              OriginAccessControlId:
+                Ref: AdminOAC
+          DefaultCacheBehavior:
+            TargetOriginId: s3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            Compress: true
+          CustomErrorResponses:
+            - ErrorCode: 403
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+            - ErrorCode: 404
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+          ViewerCertificate:
+            CloudFrontDefaultCertificate: true
+  Outputs:
+    UserPoolId:
+      Value:
+        Ref: UserPool
+    UserPoolClientId:
+      Value:
+        Ref: UserPoolClient
+    WebBucketName:
+      Value:
+        Ref: WebBucket
+    WebDistributionId:
+      Value:
+        Ref: WebDistribution
+    WebDistributionUrl:
+      Value:
+        Fn::GetAtt:
+          - WebDistribution
+          - DomainName
+    AdminBucketName:
+      Value:
+        Ref: AdminBucket
+    AdminDistributionId:
+      Value:
+        Ref: AdminDistribution
+    AdminDistributionUrl:
+      Value:
+        Fn::GetAtt:
+          - AdminDistribution
+          - DomainName
+"
+`;
+
+exports[`snapshot tests > generates expected output for minimal config 1`] = `
+"service: minimal-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+"
+`;
+
+exports[`snapshot tests > generates expected output for static site config 1`] = `
+"service: static-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+plugins:
+  - serverless-s3-sync
+  - serverless-cloudfront-invalidate
+custom:
+  s3Sync:
+    - bucketNameKey: WebBucketName
+      localDir: apps/web/.dist
+  cloudfrontInvalidate:
+    - distributionIdKey: WebDistributionId
+      items:
+        - /*
+resources:
+  Resources:
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName:
+          Fn::Sub: \${AWS::StackName}-web-\${AWS::AccountId}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+    WebOAC:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name:
+            Fn::Sub: \${AWS::StackName}-web-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: WebBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource:
+                Fn::Sub: \${WebBucket.Arn}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Sub: arn:aws:cloudfront::\${AWS::AccountId}:distribution/\${WebDistribution}
+      DependsOn:
+        - WebDistribution
+    WebDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          DefaultRootObject: index.html
+          Origins:
+            - Id: s3Origin
+              DomainName:
+                Fn::GetAtt:
+                  - WebBucket
+                  - RegionalDomainName
+              S3OriginConfig:
+                OriginAccessIdentity: ""
+              OriginAccessControlId:
+                Ref: WebOAC
+          DefaultCacheBehavior:
+            TargetOriginId: s3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            Compress: true
+          CustomErrorResponses:
+            - ErrorCode: 403
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+            - ErrorCode: 404
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+          ViewerCertificate:
+            CloudFrontDefaultCertificate: true
+  Outputs:
+    WebBucketName:
+      Value:
+        Ref: WebBucket
+    WebDistributionId:
+      Value:
+        Ref: WebDistribution
+    WebDistributionUrl:
+      Value:
+        Fn::GetAtt:
+          - WebDistribution
+          - DomainName
+"
+`;
+
+exports[`snapshot tests > generates expected output with custom domains 1`] = `
+"service: domain-app
+frameworkVersion: "3"
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: \${opt:stage, "dev"}
+  region: \${opt:region, "us-east-1"}
+functions:
+  get_health:
+    handler: src/handlers/health.handler
+    events:
+      - httpApi:
+          path: /health
+          method: get
+plugins:
+  - serverless-esbuild
+  - serverless-offline
+  - serverless-s3-sync
+  - serverless-cloudfront-invalidate
+custom:
+  serverless-offline:
+    httpPort: 3001
+    lambdaPort: 3002
+  s3Sync:
+    - bucketNameKey: WebBucketName
+      localDir: apps/web/.dist
+  cloudfrontInvalidate:
+    - distributionIdKey: WebDistributionId
+      items:
+        - /*
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node20
+    platform: node
+    concurrency: 10
+resources:
+  Resources:
+    ApiDomainName:
+      Type: AWS::ApiGatewayV2::DomainName
+      Properties:
+        DomainName: api.example.com
+        DomainNameConfigurations:
+          - CertificateArn: arn:aws:acm:us-east-1:123456789:certificate/abc
+            EndpointType: REGIONAL
+    ApiMapping:
+      Type: AWS::ApiGatewayV2::ApiMapping
+      Properties:
+        ApiId:
+          Ref: HttpApi
+        DomainName: api.example.com
+        Stage: $default
+      DependsOn:
+        - ApiDomainName
+        - HttpApiStage
+    ApiDnsRecord:
+      Type: AWS::Route53::RecordSet
+      Properties:
+        HostedZoneId: Z1234567890ABC
+        Name: api.example.com
+        Type: A
+        AliasTarget:
+          DNSName:
+            Fn::GetAtt:
+              - ApiDomainName
+              - RegionalDomainName
+          HostedZoneId:
+            Fn::GetAtt:
+              - ApiDomainName
+              - RegionalHostedZoneId
+          EvaluateTargetHealth: false
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName:
+          Fn::Sub: \${AWS::StackName}-web-\${AWS::AccountId}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+    WebOAC:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name:
+            Fn::Sub: \${AWS::StackName}-web-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: WebBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource:
+                Fn::Sub: \${WebBucket.Arn}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Sub: arn:aws:cloudfront::\${AWS::AccountId}:distribution/\${WebDistribution}
+      DependsOn:
+        - WebDistribution
+    WebDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          DefaultRootObject: index.html
+          Origins:
+            - Id: s3Origin
+              DomainName:
+                Fn::GetAtt:
+                  - WebBucket
+                  - RegionalDomainName
+              S3OriginConfig:
+                OriginAccessIdentity: ""
+              OriginAccessControlId:
+                Ref: WebOAC
+          DefaultCacheBehavior:
+            TargetOriginId: s3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            Compress: true
+          CustomErrorResponses:
+            - ErrorCode: 403
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+            - ErrorCode: 404
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+          Aliases:
+            - www.example.com
+          ViewerCertificate:
+            AcmCertificateArn: arn:aws:acm:us-east-1:123456789:certificate/xyz
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+    WebDnsRecord:
+      Type: AWS::Route53::RecordSet
+      Properties:
+        HostedZoneId: Z1234567890ABC
+        Name: www.example.com
+        Type: A
+        AliasTarget:
+          DNSName:
+            Fn::GetAtt:
+              - WebDistribution
+              - DomainName
+          HostedZoneId: Z2FDTNDATAQYW2
+          EvaluateTargetHealth: false
+  Outputs:
+    WebBucketName:
+      Value:
+        Ref: WebBucket
+    WebDistributionId:
+      Value:
+        Ref: WebDistribution
+    WebDistributionUrl:
+      Value:
+        Fn::GetAtt:
+          - WebDistribution
+          - DomainName
+"
+`;

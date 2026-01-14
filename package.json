@@ -1,0 +1,83 @@
+{
+  "name": "sls-ts",
+  "version": "0.1.2",
+  "description": "The TypeScript Serverless Framework you wanted but couldn't find",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sls-ts": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run --exclude test/integration/**",
+    "test:watch": "vitest --exclude test/integration/**",
+    "test:integration": "vitest run test/integration/",
+    "test:all": "vitest run",
+    "prepublishOnly": "npm run build && npm test",
+    "cli": "node dist/cli.js",
+    "cli:generate": "node dist/cli.js generate",
+    "cli:env": "node dist/cli.js env --stage local"
+  },
+  "keywords": [
+    "serverless",
+    "serverless-framework",
+    "typescript",
+    "yaml",
+    "aws",
+    "lambda",
+    "cloudformation",
+    "infrastructure",
+    "iac",
+    "dynamodb",
+    "cognito",
+    "api-gateway",
+    "s3",
+    "sqs",
+    "sns"
+  ],
+  "author": "Thomas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomas/sls-ts.git"
+  },
+  "homepage": "https://github.com/thomas/sls-ts#readme",
+  "bugs": {
+    "url": "https://github.com/thomas/sls-ts/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "yaml": "^2.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "osls": "^3.62.0",
+    "serverless-dynamodb": "^0.2.0",
+    "serverless-offline": "^13.3.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.0.0"
+  },
+  "peerDependencies": {
+    "osls": ">=3.38.0"
+  },
+  "peerDependenciesMeta": {
+    "osls": {
+      "optional": true
+    }
+  }
+}

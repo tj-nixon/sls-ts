@@ -1,0 +1,14 @@
+[
+  {
+    "userId": "user-1",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "email": "alice@example.com",
+    "name": "Alice Johnson"
+  },
+  {
+    "userId": "user-2",
+    "createdAt": "2024-01-02T00:00:00Z",
+    "email": "bob@example.com",
+    "name": "Bob Smith"
+  }
+]
